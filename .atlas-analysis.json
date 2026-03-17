@@ -1,0 +1,87 @@
+{
+  "projectType": "general",
+  "projectName": "Deleo",
+  "projectDescription": "A desktop GUI application for bulk-deleting your own Discord messages from DMs, group chats, and servers.",
+  "theme": "willow",
+  "primaryColor": "#6c6c6c",
+  "lightColor": "#050504",
+  "darkColor": "#d7d3ce",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "installation", "quickstart"]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/getting-your-token",
+              "guides/selecting-channels",
+              "guides/deletion-settings",
+              "guides/stopping-deletion"
+            ]
+          },
+          {
+            "group": "Token Helper Script",
+            "pages": [
+              "token-helper/overview",
+              "token-helper/usage"
+            ]
+          },
+          {
+            "group": "Development",
+            "pages": [
+              "development/project-structure",
+              "development/building",
+              "development/architecture"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/limitations",
+              "reference/troubleshooting",
+              "reference/faq"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Auto-detect Discord token from browser/Discord client cache",
+    "Bulk delete messages from DMs, group chats, and servers",
+    "Adjustable deletion speed (500ms–3s delay) with rate limit handling",
+    "Real-time progress tracking with live deletion feed",
+    "Stop deletion at any time",
+    "Token caching to ~/.deleo_cached_token for faster re-use",
+    "Python token-helper script to extract tokens from multiple browsers"
+  ],
+  "publicApiSurface": [
+    "DiscordClient.getCurrentUser()",
+    "DiscordClient.getDMs()",
+    "DiscordClient.searchMessages(channelId, authorId, offset)",
+    "DiscordClient.deleteMessage(channelId, messageId)",
+    "DiscordClient.getGuildChannels(guildId)",
+    "AuthManager.loadCachedToken()",
+    "AuthManager.validateToken(token)",
+    "AuthManager.saveToken(token)",
+    "MessageSearcher.searchChannelMessages(channelId, authorId, onProgress)",
+    "MessageSearcher.getUserChannels()",
+    "MessageDeleter.deleteMessages(channelId, messages, onEvent)",
+    "MessageDeleter.stop()",
+    "handleLoadCachedToken()",
+    "handleValidateToken({ token })",
+    "handleSaveToken({ token })",
+    "handleGetChannels()",
+    "handleSearchMessages({ channelId, authorId })",
+    "handleStartDeletion({ channelIds, deleteDelay, authorId })",
+    "handleStopDeletion()",
+    "token-helper.py --save",
+    "token-helper.py --json",
+    "token-helper.py --token TOKEN"
+  ]
+}
