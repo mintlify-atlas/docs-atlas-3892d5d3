@@ -1,0 +1,75 @@
+---
+title: "Limitations"
+description: "Known constraints and platform limitations of Deleo."
+---
+
+<Warning>
+  Deleo operates as a self-bot, which violates [Discord's Terms of Service](https://discord.com/terms). Your account may be suspended or permanently banned if Discord detects automated API usage. Use Deleo at your own risk and avoid aggressive deletion speeds.
+</Warning>
+
+## Platform support
+
+Deleo is developed and tested primarily on **Windows**. The underlying [Electrobun](https://blackboard.sh/electrobun) framework supports macOS and Linux as well, but those platforms are untested with Deleo. You may encounter platform-specific bugs if you run it outside Windows.
+
+<Note>
+  The token helper Python script (`token-helper.py`) is also written with Windows paths in mind. It may require modification to work on macOS or Linux.
+</Note>
+
+## Permissions
+
+Deleo can only delete messages **you authored**. It calls Discord's message deletion endpoint using your personal token, which means:
+
+- You cannot delete other users' messages, even in servers where you have moderation permissions.
+- You cannot delete system messages (join notifications, pinned message alerts, etc.).
+
+## Rate limiting
+
+Discord enforces API rate limits on all clients, including self-bots. Deleo handles rate limit responses automatically:
+
+- The deletion loop waits a configurable **500ms–3s** between each deletion.
+- When Discord returns a `429 Too Many Requests` response, Deleo sleeps for an additional **5 seconds** before retrying.
+- Search results are paginated at **25 messages per page** with a **250ms** delay between pages.
+
+<Warning>
+  Even with automatic backoff, consistently running Deleo at the minimum delay (500ms) increases the likelihood of account action. A delay of 2–3 seconds is significantly safer.
+</Warning>
+
+## Message coverage
+
+Deleo finds messages using Discord's search API. This API does not guarantee complete coverage:
+
+- Very old messages in large channels may not appear in search results.
+- Search results are paginated and some messages may be missed between pages.
+- Running the deletion process a second time will often catch messages the first pass missed.
+
+`getDMs()` returns your direct message channels and group DM channels. To delete messages in a **server channel**, you need to supply the channel ID directly — server channels are not listed in the channel picker automatically.
+
+## Token storage
+
+<Warning>
+  Your Discord token is stored in **plaintext** at `~/.deleo_cached_token` on your file system. Anyone with access to your machine or that file can use your token to access your Discord account.
+</Warning>
+
+To remove the cached token, delete the file:
+
+```bash
+rm ~/.deleo_cached_token
+```
+
+## Deletion is permanent
+
+Deleted messages cannot be recovered. Discord does not provide an undelete API. Before starting a deletion run, confirm you have selected the correct channels.
+
+## Installer
+
+Deleo cannot be bundled into a standalone `.exe`. It depends on Electrobun's own installer and runtime. Distribution requires following [Electrobun's packaging workflow](https://blackboard.sh/electrobun).
+
+## Development experience
+
+<Note>
+  These limitations affect contributors and developers, not end users.
+</Note>
+
+- **Hot reload** — Electrobun's hot reload is unreliable. Frontend changes often require a full restart of the dev server.
+- **Maximize bug on Windows** — Triggering the window maximize function causes the app to enter a true fullscreen mode with no visible way to un-maximize. The drag region also behaves incorrectly in this state. Avoid maximizing the window; use the resize handle instead.
+- **SSL errors in dev** — Corporate networks or proxies may cause SSL certificate errors when running `bun run dev`. Use `bun run dev:nossl` as a workaround (sets `NODE_TLS_REJECT_UNAUTHORIZED=0`).

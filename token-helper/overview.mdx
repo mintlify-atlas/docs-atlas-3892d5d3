@@ -1,0 +1,101 @@
+---
+title: "Token helper overview"
+description: "The Deleo token helper script automatically extracts your Discord token from browser and Discord client storage."
+---
+
+The token helper is a Python script (`scripts/token-helper.py`) that scans your local machine for Discord tokens stored in browser and Discord client data. Instead of manually opening DevTools and hunting through local storage, the script does the extraction automatically and validates each token against the Discord API before reporting results.
+
+<Warning>
+  Your Discord token grants full access to your account — treat it like a password. The token helper only reads files on your own machine and sends tokens solely to Discord's API for validation. Never share your token with anyone.
+</Warning>
+
+## What the script does
+
+The script walks through LevelDB directories used by each supported browser and Discord client. These directories contain `.log` and `.ldb` files that hold the browser's local storage state, including any Discord session tokens that have been written to storage.
+
+For each file it finds, the script:
+
+1. Reads the raw file content (ignoring encoding errors to handle binary data)
+2. Searches for encrypted tokens (identified by the `dQw4w9WgXcQ:` prefix used by Chrome-based storage)
+3. Searches for plain token patterns using the standard Discord token regex (`\w{24}\.\w{6}\.\w{25,110}`)
+4. Decrypts any encrypted tokens found using the browser's stored decryption key
+5. Validates each candidate token against `https://discord.com/api/v9/users/@me`
+6. Deduplicates results by user ID so the same account isn't shown twice
+
+## Supported browsers and clients
+
+<CardGroup cols={2}>
+  <Card title="Discord clients" icon="discord">
+    - Discord (stable)
+    - Discord Canary
+    - Discord PTB (public test build)
+    - Lightcord
+  </Card>
+  <Card title="Chromium-based browsers" icon="globe">
+    - Google Chrome
+    - Chrome SxS (Canary)
+    - Brave
+    - Microsoft Edge
+    - Vivaldi
+    - Yandex Browser
+    - Opera
+    - Opera GX
+  </Card>
+  <Card title="Other browsers" icon="browser">
+    - Firefox (scans `.sqlite` files across all profiles)
+  </Card>
+  <Card title="Multi-profile support" icon="users">
+    Chromium browsers are scanned across all profiles (`Default`, `Profile 1`, `Profile 2`, …) so tokens from secondary Chrome profiles are included.
+  </Card>
+</CardGroup>
+
+## How token detection works
+
+Discord clients and Chrome-based browsers store session data in [LevelDB](https://github.com/google/leveldb) databases on disk. The script reads the raw `.log` and `.ldb` files directly without going through the LevelDB API, which is sufficient for extracting token strings from the file content.
+
+**Encrypted tokens** — Chrome-based browsers encrypt local storage values before writing them. Encrypted Discord tokens are prefixed with `dQw4w9WgXcQ:` followed by a base64-encoded ciphertext. The script detects this prefix using a regex and decrypts the value.
+
+**Plain tokens** — Discord clients (and some browser configurations) may store tokens in plain text. The script also searches for the standard Discord token format: three base64url segments separated by dots, matching `[\w-]{24}\.[\w-]{6}\.[\w-]{25,110}`.
+
+**Firefox** — Firefox uses SQLite databases for its storage rather than LevelDB. The script walks the Firefox profiles directory and scans `.sqlite` files for plain token patterns.
+
+## Decryption
+
+<Info>
+  Decryption is only required for Chrome-based browsers. Discord desktop clients and Firefox do not encrypt tokens with DPAPI.
+</Info>
+
+Chrome-based browsers encrypt local storage values using **AES-GCM** with a 256-bit key. That key is itself encrypted by the Windows Data Protection API (DPAPI) and stored in the browser's `Local State` JSON file under `os_crypt.encrypted_key`.
+
+The decryption process:
+
+1. Read `Local State` from the browser's user data directory
+2. Base64-decode the value at `os_crypt.encrypted_key`
+3. Strip the 5-byte `DPAPI` prefix
+4. Call `CryptUnprotectData` (via `win32crypt`) to unwrap the AES key — this succeeds only for the Windows user who owns the session
+5. Use the recovered key to perform AES-GCM decryption on each encrypted token value, using bytes 3–15 as the IV
+
+## Windows-only
+
+The script depends on `win32crypt.CryptUnprotectData`, which is part of the Windows DPAPI and is only available on Windows. Running the script on macOS or Linux will fail at import time with a dependency error.
+
+<Note>
+  Deleo itself runs on Windows, so this constraint aligns with the supported platform. If you need to run the helper in a cross-platform environment, only the plain-token extraction path would be portable.
+</Note>
+
+## Token validation
+
+After extracting candidate tokens, the script validates each one by calling the Discord API:
+
+```
+GET https://discord.com/api/v9/users/@me
+Authorization: <token>
+```
+
+A `200 OK` response confirms the token is valid and returns the account's username, display name, ID, and email. Invalid tokens (HTTP 401) are silently discarded. The script retries up to three times per token to handle transient network issues.
+
+If the initial request returns 401, the script also tries prepending `MT` to the token before giving up, which handles a historical Discord token format variant.
+
+## Privacy
+
+The token helper reads only files that already exist on your local machine — it does not install anything, modify any browser data, or contact any external service. The only outbound network request is the validation call to `discord.com/api/v9/users/@me`. No data is logged, stored remotely, or transmitted anywhere else.

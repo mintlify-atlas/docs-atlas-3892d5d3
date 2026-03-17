@@ -1,0 +1,135 @@
+---
+title: "Architecture"
+description: "How Deleo's Bun backend and React frontend communicate, and how the Discord API client is structured."
+---
+
+Deleo is built on [Electrobun](https://electrobun.dev), which runs two separate processes: a **Bun process** (the backend) and a **webview** (the frontend). The two sides communicate exclusively through a typed RPC bridge — they never share memory.
+
+## Two-process model
+
+```text
+┌─────────────────────────────┐      ┌─────────────────────────────┐
+│        Bun process          │      │     Webview / React UI      │
+│  (src/bun/, src/lib/core/)  │◄────►│      (src/mainview/)        │
+│                             │ RPC  │                             │
+│  - Discord API calls        │      │  - View state machine       │
+│  - Token file I/O           │      │  - User interaction         │
+│  - Deletion loop            │      │  - Progress display         │
+└─────────────────────────────┘      └─────────────────────────────┘
+```
+
+The Bun process is the only side that holds the user's token, talks to Discord, and writes to disk. The webview is a pure UI — it has no direct network or filesystem access.
+
+## RPC communication
+
+Electrobun provides a typed RPC layer. The frontend calls backend handler functions by name and receives a serialised response.
+
+**Frontend → backend (RPC calls):**
+
+The frontend imports the RPC client from `src/mainview/electrobun.ts` and calls handlers defined in `src/bun/handlers/rpc-handlers.ts`:
+
+```typescript
+// frontend: src/mainview/electrobun.ts (RPC client)
+const result = await rpc.handleValidateToken({ token });
+if (result.isOk()) {
+  // proceed
+}
+```
+
+Available RPC handlers:
+
+| Handler | What it does |
+|---|---|
+| `handleLoadCachedToken()` | Reads the token from `~/.deleo_cached_token` |
+| `handleValidateToken({ token })` | Validates the token with Discord and saves it on success |
+| `handleSaveToken({ token })` | Writes the token to the cache file |
+| `handleGetChannels()` | Fetches the user's DM channels |
+| `handleSearchMessages({ channelId, authorId })` | Counts messages in a channel |
+| `handleStartDeletion({ channelIds, deleteDelay, authorId })` | Starts the background deletion loop |
+| `handleStopDeletion()` | Sets a stopped flag to halt the deletion loop |
+
+**Backend → frontend (push events):**
+
+The backend sends progress updates to the webview using `sendToWebview()` from `src/bun/webview-utils.ts`. This is used during the deletion loop to stream per-message progress to the UI without the frontend polling.
+
+## View state machine
+
+`src/mainview/App.tsx` is a state machine. The current view is a string that advances in one direction:
+
+```text
+"auth" → "scan" → "channels" → "deleting" → "done"
+```
+
+| State | View component | What the user does |
+|---|---|---|
+| `auth` | `auth-view.tsx` | Pastes or loads a Discord token |
+| `scan` | `scan-view.tsx` | Confirms scan; backend counts messages per channel |
+| `channels` | `channels-view.tsx` | Selects which channels to delete from |
+| `deleting` | `deleting-view.tsx` | Watches live deletion progress; can stop early |
+| `done` | `done-view.tsx` | Summary of completed deletion |
+
+Transitions are triggered by RPC responses and events from the backend. The machine only moves forward — there is no back navigation.
+
+## `lib/core/` design
+
+The `src/lib/core/` layer is a layered Discord API client. Each class has a single responsibility and composes the one below it:
+
+```text
+DiscordClient
+     │  Raw Discord API v9 HTTP calls
+     │  Returns Result<T, Error> for every operation
+     ▼
+AuthManager
+     │  Singleton — holds the token in memory
+     │  Reads/writes ~/.deleo_cached_token
+     ▼
+MessageSearcher
+     │  Paginates the search endpoint
+     │  25 results per page, 250 ms between pages
+     ▼
+MessageDeleter
+     │  Deletes messages one by one
+     │  Configurable per-message delay (500 ms – 3 s)
+     └  Automatic 5 s backoff on 429 responses
+```
+
+### DiscordClient
+
+Wraps Discord API v9. Every method is `async` and returns `Result<T, Error>`. Callers must check the result before unwrapping — there are no thrown exceptions from this layer.
+
+### AuthManager
+
+A singleton exported as `authManager`. It keeps the validated token in memory so the rest of the app does not need to re-read the file on every call. It also provides `loadCachedToken()` and `saveToken()` for file I/O.
+
+### MessageSearcher
+
+Paginates the Discord message search API to count how many messages a given author has in a channel. It fetches 25 results per request and waits 250 ms between pages to avoid triggering rate limits during the scan phase.
+
+### MessageDeleter
+
+Runs the core deletion loop. It iterates over messages and deletes them one by one, sleeping for a configurable delay between each delete (defaulting to the value the user sets in the UI, between 500 ms and 3 s). When it receives a 429 rate-limit response it sleeps an additional 5 s before retrying.
+
+## Result type pattern
+
+Deleo uses `@sapphire/result` throughout `lib/core/`. Every async operation returns `Result<T, Error>` rather than throwing.
+
+```typescript
+const result = await discordClient.getChannels();
+
+if (result.isErr()) {
+  // handle the error — result.unwrapErr() gives the Error
+  return;
+}
+
+const channels = result.unwrap();
+```
+
+This makes error paths explicit at every call site. RPC handlers in `src/bun/handlers/rpc-handlers.ts` follow the same pattern: they check `.isOk()` or `.isErr()` before unwrapping and return a structured error payload to the frontend when something fails.
+
+## Token storage
+
+The user's Discord token is stored in plaintext at `~/.deleo_cached_token`. `AuthManager` reads this file on startup (via `handleLoadCachedToken`) and writes to it after a successful validation (via `handleValidateToken` or `handleSaveToken`).
+
+<Warning>
+  The token file is plaintext. Treat it with the same sensitivity as a password. Deleo never transmits the token anywhere other than directly to the Discord API.
+</Warning>

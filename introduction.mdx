@@ -1,0 +1,67 @@
+---
+title: "Introduction"
+description: "Deleo is an open source desktop GUI for bulk-deleting your own Discord messages from DMs, group chats, and servers."
+---
+
+<Warning>
+  Using self-bots violates Discord's Terms of Service. Deleo interacts with Discord's API using your personal token. Use it at your own risk — your account may be suspended or banned if used excessively.
+</Warning>
+
+## What is Deleo?
+
+Deleo is a desktop application built with [Electrobun](https://blackboard.sh/electrobun) and React that lets you bulk-delete your Discord messages. It provides a simple GUI that guides you through authenticating, selecting which channels to clean up, and running the deletion process — with real-time progress feedback and the ability to stop at any time.
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Set up Deleo on your machine in minutes
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Authenticate and start deleting messages
+  </Card>
+  <Card title="Getting Your Token" icon="key" href="/guides/getting-your-token">
+    Learn how to find your Discord token
+  </Card>
+  <Card title="Token Helper Script" icon="terminal" href="/token-helper/overview">
+    Auto-extract tokens from browsers and Discord
+  </Card>
+</CardGroup>
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Auto token detection" icon="wand-magic-sparkles">
+    Automatically detects your Discord token from browser storage or the Discord desktop client cache.
+  </Card>
+  <Card title="Multi-channel deletion" icon="trash">
+    Delete messages across DMs, group chats, and servers in a single run.
+  </Card>
+  <Card title="Adjustable speed" icon="gauge">
+    Control deletion delay from 500ms to 3s to balance speed against Discord's rate limits.
+  </Card>
+  <Card title="Live progress feed" icon="chart-line">
+    Watch messages disappear in real time with a live event feed and percentage progress bar.
+  </Card>
+  <Card title="Stop anytime" icon="stop">
+    Halt the deletion process at any point — already-deleted messages stay deleted.
+  </Card>
+  <Card title="Token caching" icon="floppy-disk">
+    Save your token to `~/.deleo_cached_token` so you don't need to re-enter it on every launch.
+  </Card>
+</CardGroup>
+
+## How it works
+
+Deleo is a two-process Electrobun application:
+
+- **Bun backend** — handles Discord API calls (authentication, message search, deletion) and manages the token cache on disk.
+- **React frontend** — provides the GUI that communicates with the backend over Electrobun's RPC bridge.
+
+When you start a deletion run, the backend searches each selected channel for your messages using Discord's search API, then deletes them one by one with a configurable delay to avoid triggering rate limits.
+
+## Limitations
+
+Deleo can only delete messages you authored. It respects Discord's API rate limits by inserting delays between deletions, but aggressive use can still lead to account action. See [Limitations](/reference/limitations) for the full list.
+
+## Credits
+
+Deleo is based on [delo](https://github.com/notsapinho/deleo) by notsapinho and built on top of the [Electrobun](https://blackboard.sh/electrobun) framework.

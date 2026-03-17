@@ -1,0 +1,53 @@
+---
+title: "Stopping deletion"
+description: "How to halt an in-progress deletion run and what happens to already-deleted messages."
+---
+
+You can stop a deletion run at any point while it is in progress. Deleo provides a **Stop** button on the deletion progress screen.
+
+## How stopping works
+
+When you click **Stop**, Deleo sets an internal stopped flag. This flag is checked between each message deletion, so the run does not halt immediately mid-request.
+
+<Note>
+  The message currently being deleted will finish before the run stops. Deleo never interrupts an in-flight delete request.
+</Note>
+
+The sequence looks like this:
+
+<Steps>
+  <Step title="You click Stop">
+    Deleo sets the stopped flag. The current deletion request continues to completion.
+  </Step>
+  <Step title="Current message finishes">
+    The in-progress `DELETE` request resolves (success or failure). Deleo records the result.
+  </Step>
+  <Step title="Run halts">
+    Before starting the next message, Deleo checks the stopped flag and exits the deletion loop.
+  </Step>
+  <Step title="Done screen appears">
+    The app transitions to the Done screen showing a **stopped** status along with the final count of deleted and failed messages.
+  </Step>
+</Steps>
+
+## What happens to deleted messages
+
+<Warning>
+  Messages that were already deleted before you clicked Stop are permanently deleted. Discord does not provide a way to recover deleted messages, and Deleo cannot undo them.
+</Warning>
+
+Stopping a run only prevents future deletions — it has no effect on messages that have already been removed.
+
+## After stopping
+
+The Done screen shows:
+
+- **Status:** Stopped
+- **Deleted:** number of messages successfully deleted before stopping
+- **Failed:** number of messages that could not be deleted
+
+You can click **Restart** to return to the channel selection screen and start a new run. Channels and settings are not preserved between runs, so you will need to re-select them.
+
+<Tip>
+  If you stopped because something looked wrong, double-check the affected channels before starting a new run. Already-deleted messages cannot be recovered.
+</Tip>

@@ -1,0 +1,156 @@
+---
+title: "Troubleshooting"
+description: "Solutions to common issues when installing or using Deleo."
+---
+
+## Authentication issues
+
+<AccordionGroup>
+  <Accordion title="Auto-detect finds no token">
+    **Cause:** Deleo scans Discord's desktop client cache and common browser storage locations for a valid token. If Discord is not installed, you use an unsupported browser, or the browser cache has been cleared, the scan returns nothing.
+
+    **Solution:**
+
+    1. Enter your token manually in the token input field. See [Getting Your Token](/guides/getting-your-token) for instructions on finding it via Discord's developer tools.
+    2. Alternatively, run the token helper script:
+
+    ```bash
+    python token-helper.py
+    ```
+
+    The script scans more locations and prints any token it finds. Pass the result to `--token` to validate it:
+
+    ```bash
+    python token-helper.py --token YOUR_TOKEN
+    ```
+  </Accordion>
+
+  <Accordion title="Invalid token / authentication fails">
+    **Cause:** The token may have expired, been invalidated by a password change, or been entered in the wrong format. Discord tokens must be entered exactly as they appear — they typically start with a base64-encoded user ID segment.
+
+    **Solution:**
+
+    1. Re-fetch a fresh token from Discord's developer tools. Open Discord in your browser, press `F12`, go to the **Network** tab, perform any action (send a message, load a channel), and filter for requests to `discord.com/api`. Copy the `Authorization` header value.
+    2. Validate the token before pasting it into Deleo:
+
+    ```bash
+    python token-helper.py --token YOUR_TOKEN
+    ```
+
+    If the script reports the token as invalid, you need to obtain a new one.
+  </Accordion>
+
+  <Accordion title="No channels appearing after authentication">
+    **Cause:** Deleo calls `getDMs()` to populate the channel list. This returns direct message channels and group DMs. If you have no DMs, or the token does not have sufficient scope, the list will be empty.
+
+    **Solution:**
+
+    1. Confirm that your Discord account has at least one existing DM conversation.
+    2. Verify the token is valid (see above).
+    3. If you want to delete messages in a **server channel**, you need to enter the channel ID manually — server channels are not listed automatically.
+  </Accordion>
+</AccordionGroup>
+
+## Deletion issues
+
+<AccordionGroup>
+  <Accordion title="Deletion stops unexpectedly with rate limit errors">
+    **Cause:** Discord returned a `429 Too Many Requests` response. Deleo adds a 5-second sleep on rate limit hits, but if the deletion delay is set too low, rate limits will occur frequently and may eventually cause Discord to flag the account.
+
+    **Solution:**
+
+    1. Stop the current deletion run.
+    2. Increase the **deletion delay** to at least **2–3 seconds** in the settings panel.
+    3. Restart the run. Deleo will search for remaining (undeleted) messages and continue.
+  </Accordion>
+
+  <Accordion title="Some old messages were not deleted">
+    **Cause:** Discord's search API uses pagination and may not surface every message in a single pass. Very old messages in high-volume channels are particularly prone to being missed.
+
+    **Solution:**
+
+    Run the deletion process again on the same channel. Each search pass may surface messages that the previous pass missed. Two or three passes are usually sufficient to catch all remaining messages.
+  </Accordion>
+
+  <Accordion title="A message shows as 'failed' in the results">
+    **Cause:** The deletion API call for that specific message returned an error. Common causes are a momentary rate limit, a network hiccup, or the message having already been deleted by another client.
+
+    **Solution:**
+
+    Failed messages are skipped and the run continues. If a large number of messages are failing, check whether the token is still valid and whether the deletion delay is sufficient. Running the process again will retry any messages that still exist.
+  </Accordion>
+</AccordionGroup>
+
+## App issues
+
+<AccordionGroup>
+  <Accordion title="App won't launch">
+    **Cause:** Electrobun or Bun is not installed correctly, or the installation is corrupted.
+
+    **Solution:**
+
+    1. Confirm Bun is installed and on your `PATH`:
+
+    ```bash
+    bun --version
+    ```
+
+    2. If Bun is missing, reinstall it from [bun.sh](https://bun.sh).
+    3. Delete `node_modules` (or the Bun equivalent) and reinstall dependencies:
+
+    ```bash
+    bun install
+    ```
+
+    4. Try launching again:
+
+    ```bash
+    bun run start
+    ```
+  </Accordion>
+
+  <Accordion title="bun run dev fails with SSL errors">
+    **Cause:** A corporate proxy or network firewall is intercepting HTTPS connections and presenting a self-signed certificate, which Node/Bun rejects.
+
+    **Solution:**
+
+    Use the `dev:nossl` script, which disables certificate verification:
+
+    ```bash
+    bun run dev:nossl
+    ```
+
+    <Warning>
+      `dev:nossl` sets `NODE_TLS_REJECT_UNAUTHORIZED=0`, which disables TLS validation for the entire process. Only use this in a trusted development environment.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="Window is stuck fullscreen / can't un-maximize">
+    **Cause:** This is a known bug in Electrobun on Windows. Clicking the maximize button causes the window to enter a true fullscreen state with a broken drag region and no visible restore button.
+
+    **Solution:**
+
+    - Press `Windows key + Down arrow` to restore the window.
+    - If that does not work, press `Alt + F4` to close the app and relaunch it.
+    - Avoid using the maximize button. Use the window resize handle to adjust the window size instead.
+  </Accordion>
+
+  <Accordion title="Python script fails to run">
+    **Cause:** The token helper script (`token-helper.py`) requires Python 3, its dependencies to be installed, and a Windows environment (it reads Windows-specific file paths by default).
+
+    **Solution:**
+
+    1. Install the required Python packages:
+
+    ```bash
+    pip install -r requirements.txt
+    ```
+
+    2. Confirm you are running on Windows. The script reads from Windows user profile directories and will not find tokens on macOS or Linux without modification.
+    3. Run the script again:
+
+    ```bash
+    python token-helper.py
+    ```
+  </Accordion>
+</AccordionGroup>

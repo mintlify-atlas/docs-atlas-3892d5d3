@@ -1,0 +1,122 @@
+---
+title: "Installation"
+description: "Install Deleo and its prerequisites on your machine."
+---
+
+<Warning>
+  Using self-bots violates Discord's Terms of Service. Deleo interacts with Discord's API using your personal token. Use it at your own risk — your account may be suspended or banned if used excessively.
+</Warning>
+
+## Prerequisites
+
+Before you install Deleo, make sure you have the following tools available:
+
+<CardGroup cols={3}>
+  <Card title="Bun" icon="bolt" href="https://bun.sh">
+    JavaScript runtime and package manager. Required to install dependencies and run Deleo.
+  </Card>
+  <Card title="Git" icon="code-branch">
+    Required to clone the repository.
+  </Card>
+  <Card title="Windows" icon="windows">
+    Deleo targets Windows as its primary platform. Other platforms may work but are not officially supported.
+  </Card>
+</CardGroup>
+
+<Note>
+  Windows is the primary development and test target. macOS and Linux users may encounter build issues or missing native integrations. Contributions to improve cross-platform support are welcome.
+</Note>
+
+Install Bun by following the instructions at [bun.sh](https://bun.sh) if you do not already have it:
+
+```bash
+powershell -c "irm bun.sh/install.ps1 | iex"
+```
+
+## Set up Deleo
+
+<Steps>
+  <Step title="Clone the repository">
+    Clone Deleo from GitHub into a local directory:
+
+    ```bash
+    git clone https://github.com/kars1996/deleo.git
+    ```
+
+    Then navigate into the project directory:
+
+    ```bash
+    cd deleo
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    Install all Node/Bun packages defined in `package.json`:
+
+    ```bash
+    bun install
+    ```
+
+    This installs Electrobun, React, Vite, Tailwind, and all other dependencies.
+  </Step>
+
+  <Step title="Start the development build">
+    Launch Deleo in development mode:
+
+    ```bash
+    bun run dev
+    ```
+
+    Electrobun compiles the frontend with Vite and starts the Bun backend process. The app window opens automatically once both processes are ready.
+  </Step>
+</Steps>
+
+## Available scripts
+
+The following scripts are defined in `package.json`:
+
+| Script | Description |
+|---|---|
+| `bun run dev` | Start Deleo in development mode with SSL |
+| `bun run dev:nossl` | Start in development mode without SSL (useful if you have certificate issues) |
+| `bun run build:canary` | Build a canary (pre-release) distributable |
+| `bun run build:stable` | Build a stable production distributable |
+
+## Optional: Python token helper
+
+Deleo includes a Python helper script that automatically extracts your Discord token from browser storage or the Discord desktop client. This is optional — you can always paste your token manually inside the app.
+
+To set up the token helper:
+
+<Steps>
+  <Step title="Navigate to the scripts directory">
+    ```bash
+    cd scripts
+    ```
+  </Step>
+
+  <Step title="Install Python dependencies">
+    ```bash
+    pip install -r requirements.txt
+    ```
+  </Step>
+
+  <Step title="Run the helper and save your token">
+    ```bash
+    python token-helper.py --save
+    ```
+
+    The `--save` flag writes the extracted token to `~/.deleo_cached_token` so Deleo can load it automatically on the authentication screen.
+  </Step>
+</Steps>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Authenticate and delete your first batch of messages.
+  </Card>
+  <Card title="Getting your token" icon="key" href="/guides/getting-your-token">
+    Find your Discord token manually if auto-detect doesn't work.
+  </Card>
+</CardGroup>

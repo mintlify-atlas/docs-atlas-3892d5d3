@@ -1,0 +1,82 @@
+---
+title: "Getting your Discord token"
+description: "Two ways to find and load your Discord authentication token into Deleo."
+---
+
+<Warning>
+  Your Discord token is equivalent to your password. Anyone who has it can access your account, read your messages, and take actions on your behalf. Never share it, commit it to version control, or paste it into untrusted applications.
+</Warning>
+
+Deleo needs your Discord token to authenticate as you and delete your messages. There are two ways to obtain it.
+
+<Tabs>
+  <Tab title="Token helper script (recommended)">
+    The `token-helper.py` script automates token extraction and saves the result to `~/.deleo_cached_token` so Deleo can load it automatically on next launch.
+
+    <Steps>
+      <Step title="Make sure Python is installed">
+        The script requires Python 3. Verify it is available:
+
+        ```bash
+        python --version
+        ```
+      </Step>
+      <Step title="Run the token helper">
+        From the Deleo project directory, run:
+
+        ```bash
+        python token-helper.py --save
+        ```
+
+        The `--save` flag writes your token to `~/.deleo_cached_token` automatically.
+      </Step>
+      <Step title="Launch Deleo">
+        Open Deleo and choose **Auto-detect token** on the authentication screen. Deleo reads `~/.deleo_cached_token` and logs you in without requiring any manual input.
+      </Step>
+    </Steps>
+
+    <Tip>
+      If the script fails, make sure Discord is running and you are logged in before running it.
+    </Tip>
+  </Tab>
+
+  <Tab title="Manual extraction">
+    If the script does not work for your setup, you can extract the token manually from Discord's web client using browser developer tools.
+
+    <Steps>
+      <Step title="Open Discord in a browser">
+        Go to [discord.com/app](https://discord.com/app) and log in to your account.
+      </Step>
+      <Step title="Open developer tools">
+        Press `F12` (or `Cmd+Option+I` on macOS) to open the browser developer tools, then click the **Network** tab.
+      </Step>
+      <Step title="Send a message">
+        Send any message in any channel or DM. This triggers a network request that includes your token in its headers.
+      </Step>
+      <Step title="Find the Authorization header">
+        In the Network tab, look for a request to `discord.com/api`. Click it, then open the **Headers** section. Under **Request Headers**, find the `Authorization` field. The value is your token.
+
+        <Note>
+          The token is a long string of characters. Copy the entire value, excluding any surrounding quotes.
+        </Note>
+      </Step>
+      <Step title="Enter the token in Deleo">
+        Open Deleo and select **Enter token manually**. Paste your token into the input field. To avoid repeating this step, check **Save token to cache** — this writes the token to `~/.deleo_cached_token` for future auto-detect use.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## How Deleo stores your token
+
+When you use the token helper script with `--save`, or check **Save token to cache** in the manual entry screen, Deleo writes your token to:
+
+```
+~/.deleo_cached_token
+```
+
+This is a plain text file on your local machine. Deleo does not transmit your token anywhere other than Discord's API for authentication and message operations.
+
+<Warning>
+  The cache file is stored unencrypted. If you share your machine with others, consider not using the save option and entering your token manually each session.
+</Warning>

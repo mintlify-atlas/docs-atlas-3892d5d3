@@ -1,0 +1,79 @@
+---
+title: "FAQ"
+description: "Frequently asked questions about Deleo."
+---
+
+<AccordionGroup>
+  <Accordion title="Is Deleo safe to use?">
+    Deleo interacts with Discord's API using your personal user token, which makes it a **self-bot**. Self-bots violate [Discord's Terms of Service](https://discord.com/terms), and Discord may suspend or permanently ban your account if it detects automated activity.
+
+    Using Deleo at slower deletion speeds (2–3 seconds between deletions) reduces — but does not eliminate — this risk. Use Deleo at your own discretion and do not use it on accounts you cannot afford to lose.
+  </Accordion>
+
+  <Accordion title="Will my messages be permanently deleted?">
+    Yes. Deletion through Discord's API is permanent. There is no undo, no recycle bin, and no way to recover deleted messages once the API call succeeds. Before starting a deletion run, confirm you have selected the correct channels.
+  </Accordion>
+
+  <Accordion title="Can I delete messages in servers?">
+    Deleo can delete your messages in server channels, but they are not listed in the channel picker automatically. The channel picker shows direct message channels and group DMs.
+
+    To delete messages in a server channel, you need to be a member of that server and supply the **channel ID** directly. You can find a channel ID by enabling Developer Mode in Discord (`Settings → Advanced → Developer Mode`) and right-clicking the channel.
+  </Accordion>
+
+  <Accordion title="How fast can I delete messages?">
+    The deletion delay is configurable between **500ms and 3 seconds** per message. At 500ms, you can delete up to 120 messages per minute.
+
+    A slower rate (2–3 seconds) is strongly recommended. It is less likely to trigger Discord's automated abuse detection and reduces the frequency of `429` rate limit errors.
+  </Accordion>
+
+  <Accordion title="Where is my token stored?">
+    When you authenticate, Deleo saves your token to `~/.deleo_cached_token` on your file system. This is a **plaintext file** — the token is not encrypted.
+
+    To remove the cached token:
+
+    ```bash
+    rm ~/.deleo_cached_token
+    ```
+
+    On Windows, `~` resolves to your user profile directory (e.g., `C:\Users\YourName`). You can also delete the file manually using File Explorer by navigating to your user folder and deleting `.deleo_cached_token`.
+
+    Anyone with access to your machine and that file can use your token to access your Discord account.
+  </Accordion>
+
+  <Accordion title="Does Deleo work on macOS or Linux?">
+    Deleo is built on [Electrobun](https://blackboard.sh/electrobun), which supports macOS and Linux. However, **Windows is the primary development and test platform**. You may encounter bugs on other operating systems, particularly around:
+
+    - Token auto-detection (scans Windows-specific paths)
+    - The token helper Python script (reads Windows user profile directories)
+    - Window management behavior
+
+    Contributions that improve cross-platform support are welcome.
+  </Accordion>
+
+  <Accordion title="Can I delete messages in multiple channels at once?">
+    Yes. The channel picker allows you to select multiple channels before starting a deletion run. Deleo processes them sequentially — it completes deletion in one channel before moving to the next.
+  </Accordion>
+
+  <Accordion title="What happens if I close the app during deletion?">
+    The deletion process stops immediately when the app closes. Messages that were already deleted remain deleted — they are not recoverable. Messages that had not yet been reached in the queue are unaffected.
+
+    You can reopen Deleo and run the deletion process again on the same channel to continue where you left off. The search API will return any messages that remain.
+  </Accordion>
+
+  <Accordion title="Why does Discord sometimes miss messages?">
+    Deleo finds messages using Discord's search API, which paginates results at 25 messages per page. The search API does not guarantee complete coverage — it may not surface every message, particularly in channels with a long history.
+
+    Running the deletion process a second (or third) time on the same channel will usually catch messages that were missed on the first pass.
+  </Accordion>
+
+  <Accordion title="What does 'failed' mean in the deletion results?">
+    A "failed" result means the API call to delete that specific message did not succeed. Common causes:
+
+    - A momentary `429` rate limit response that was not retried successfully.
+    - A network error during the request.
+    - The message was already deleted (by you in another client, or by a server moderator).
+    - Insufficient permissions for that specific message.
+
+    Failed messages are skipped and the run continues. Running the process again will retry any messages that still exist and are reachable via search.
+  </Accordion>
+</AccordionGroup>

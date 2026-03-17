@@ -1,0 +1,42 @@
+---
+title: "Selecting channels"
+description: "Choose which DMs, group chats, and servers to delete messages from."
+---
+
+After Deleo authenticates your token, it fetches your channel list and shows you a selection screen where you choose which conversations to process.
+
+## How channels are fetched
+
+Deleo calls Discord's API to retrieve your direct message channels:
+
+```
+GET /users/@me/channels
+```
+
+This endpoint returns all open DMs and group DMs associated with your account. The results are displayed in the channel list as soon as the request completes.
+
+<Note>
+  Server (guild) channels are not returned by this endpoint and will not appear in the list. Deleo's channel selection is limited to direct messages and group direct messages.
+</Note>
+
+## Selecting and deselecting channels
+
+The channel list shows each conversation with a toggle. By default, no channels are selected.
+
+- **Toggle on** a channel to include it in the deletion run.
+- **Toggle off** a channel to exclude it.
+
+You can toggle channels on and off freely before starting. Only channels that are toggled on when you click **Start deleting** will be processed.
+
+## What channel types appear
+
+| Type | Description |
+|---|---|
+| Direct message (DM) | A one-on-one conversation with another user |
+| Group DM | A group conversation with two or more other users |
+
+Both types are shown in the same list. Server channels, voice channels, and forum threads are not listed.
+
+<Tip>
+  Select only the channels you need. Processing fewer channels is faster, reduces the number of API calls made to Discord, and lowers the risk of triggering rate limits.
+</Tip>

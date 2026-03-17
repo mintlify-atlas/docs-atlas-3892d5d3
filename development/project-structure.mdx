@@ -1,0 +1,110 @@
+---
+title: "Project structure"
+description: "An overview of Deleo's codebase layout and the purpose of each directory."
+---
+
+Deleo's source is split into three main concerns: a Bun backend process, a React frontend, and a shared library layer. Config files at the root tie the build system together.
+
+```text
+src/
+├── bun/                    # Bun process (backend)
+│   ├── handlers/
+│   │   └── rpc-handlers.ts # RPC handler functions
+│   ├── channel-utils.ts    # Channel conversion utilities
+│   ├── webview-utils.ts    # sendToWebview + truncate helpers
+│   ├── window.ts           # Electrobun window setup
+│   └── index.ts            # Bun process entry point
+├── mainview/               # React UI (frontend)
+│   ├── App.tsx             # Root component, view state machine
+│   ├── components/
+│   │   ├── layout/
+│   │   │   └── app-shell.tsx
+│   │   ├── ui/
+│   │   │   ├── card.tsx
+│   │   │   └── step-indicator.tsx
+│   │   ├── views/
+│   │   │   ├── auth-view.tsx
+│   │   │   ├── scan-view.tsx
+│   │   │   ├── channels-view.tsx
+│   │   │   ├── deleting-view.tsx
+│   │   │   └── done-view.tsx
+│   │   └── features/
+│   │       └── channel-item.tsx
+│   ├── hooks/
+│   │   ├── useDiscordAuth.ts
+│   │   └── useDeletion.ts
+│   ├── utils/
+│   │   └── avatar.ts
+│   ├── electrobun.ts       # Electrobun RPC bridge for frontend
+│   ├── index.css
+│   ├── index.html
+│   └── main.tsx
+├── lib/
+│   ├── core/               # Shared Discord API client layer
+│   │   ├── discord-client.ts
+│   │   ├── auth-manager.ts
+│   │   ├── message-searcher.ts
+│   │   └── message-deleter.ts
+│   ├── utils.ts
+│   └── utils/
+└── types/                  # Shared TypeScript types
+scripts/
+├── token-helper.py
+└── requirements.txt
+electrobun.config.ts        # App name, identifier, build copy config
+vite.config.ts              # Vite for frontend bundling
+tailwind.config.js
+tsconfig.json
+package.json
+```
+
+## `src/bun/` — backend process
+
+The Bun process is Deleo's backend. It owns all privileged operations: reading and writing the token cache file, making Discord API requests, and managing the deletion loop.
+
+- **`index.ts`** — entry point. Starts the Electrobun application and registers RPC handlers.
+- **`window.ts`** — configures the Electrobun window (dimensions, title, webview URL).
+- **`handlers/rpc-handlers.ts`** — one exported function per RPC call the frontend can make. Each handler validates its arguments, delegates to `lib/core`, and returns a result the frontend can inspect.
+- **`channel-utils.ts`** — helper functions for converting raw Discord channel payloads into the shape the frontend expects.
+- **`webview-utils.ts`** — wraps `sendToWebview()` and includes a `truncate` helper used when pushing progress updates to the UI.
+
+## `src/mainview/` — React frontend
+
+The frontend is a standard Vite + React app rendered inside Electrobun's webview.
+
+- **`App.tsx`** — root component. Implements a view state machine that moves the user through `auth → scan → channels → deleting → done`.
+- **`components/views/`** — one component per step in the flow. Each view handles its own layout and user interaction, communicating with the backend through the RPC bridge.
+- **`components/layout/app-shell.tsx`** — outer shell (window chrome, padding) shared across views.
+- **`components/ui/`** — generic, reusable UI primitives: `card.tsx` and `step-indicator.tsx`.
+- **`components/features/channel-item.tsx`** — the list item rendered for each DM channel during channel selection.
+- **`hooks/useDiscordAuth.ts`** — manages token loading, validation state, and the result of the auth step.
+- **`hooks/useDeletion.ts`** — drives the deletion flow: starts, monitors, and stops the deletion process.
+- **`utils/avatar.ts`** — derives a Discord avatar URL from a user object.
+- **`electrobun.ts`** — imports and re-exports the Electrobun RPC client, giving the rest of the frontend a typed interface to the backend handlers.
+
+## `src/lib/core/` — shared Discord API client
+
+The `lib/core/` layer is process-agnostic. It contains all logic that talks to the Discord API and has no dependency on Electrobun or React.
+
+- **`discord-client.ts`** — low-level HTTP wrapper around Discord API v9. All methods return `Result<T, Error>` from `@sapphire/result` so callers must explicitly handle failures.
+- **`auth-manager.ts`** — singleton (`authManager`) that holds the current token in memory and persists it to `~/.deleo_cached_token`.
+- **`message-searcher.ts`** — paginates the Discord search endpoint (25 results per page, 250 ms between pages) to count messages in a channel.
+- **`message-deleter.ts`** — iterates over messages and deletes them one by one. Respects a configurable per-message delay and automatically backs off for 5 s when it receives a 429 rate-limit response.
+
+## `src/types/` — shared TypeScript types
+
+Contains TypeScript interfaces and types shared between the Bun process and the React frontend. Keeping types here avoids duplication and ensures both sides agree on the shape of RPC payloads and domain objects.
+
+## `scripts/` — Python utilities
+
+- **`token-helper.py`** — a standalone Python script that automates Discord token retrieval. It is an optional developer convenience tool; see the [Token Helper](/token-helper/overview) section for full usage instructions.
+- **`requirements.txt`** — Python dependencies for the token helper script.
+
+## Config files
+
+| File | Purpose |
+|---|---|
+| `electrobun.config.ts` | Declares the app name (`deleo`), bundle identifier (`bio.kars.deleo`), and the build copy rules that map Vite output into the Electrobun app bundle. |
+| `vite.config.ts` | Configures Vite to bundle the React frontend. The output lands in `dist/` and is then copied into the Electrobun bundle during builds. |
+| `tailwind.config.js` | Tailwind CSS configuration for the frontend. |
+| `tsconfig.json` | TypeScript compiler options shared across the whole project. |

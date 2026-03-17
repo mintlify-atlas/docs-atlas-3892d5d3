@@ -1,0 +1,104 @@
+---
+title: "Building Deleo"
+description: "How to build Deleo for canary and stable releases using the Electrobun build system."
+---
+
+Deleo uses [Electrobun](https://electrobun.dev) as its desktop runtime. The build pipeline runs Vite to bundle the React frontend and then hands off to Electrobun to produce the final application bundle.
+
+<Info>
+  You need [Bun](https://bun.sh) installed to run any of the commands below. Install it with `curl -fsSL https://bun.sh/install | bash`.
+</Info>
+
+## Development
+
+### Standard dev mode
+
+The primary way to run Deleo locally is:
+
+```bash
+bun run dev
+```
+
+This runs `electrobun dev --watch`, which starts the Bun backend process and the webview together. The `--watch` flag restarts the Bun process automatically when backend source files change.
+
+### HMR mode
+
+For faster frontend iteration you can enable Vite's Hot Module Replacement:
+
+```bash
+bun run dev:hmr
+```
+
+This uses `concurrently` to run two processes side by side:
+
+1. `vite --port 5173` — Vite dev server serving the React frontend with HMR.
+2. `electrobun dev` — Electrobun pointing the webview at the Vite server.
+
+Frontend changes appear immediately without restarting Electrobun.
+
+### Bypassing SSL verification
+
+If you develop behind a corporate proxy or a local HTTPS interceptor, native SSL verification may block API calls. Use:
+
+```bash
+bun run dev:nossl
+```
+
+This sets `NODE_TLS_REJECT_UNAUTHORIZED=0` before starting `electrobun dev --watch`.
+
+<Warning>
+  Disabling TLS verification removes certificate validation entirely. Only use `dev:nossl` in trusted local environments — never in production.
+</Warning>
+
+## Production builds
+
+Every production build is a two-step process: Vite bundles the frontend, then Electrobun packages the whole application.
+
+### Canary build
+
+```bash
+bun run build:canary
+```
+
+This runs:
+
+```bash
+vite build && electrobun build --env=canary
+```
+
+Use canary builds for pre-release testing. The `--env=canary` flag tells Electrobun to apply canary-specific configuration (update channel, versioning metadata).
+
+### Stable build
+
+```bash
+bun run build:stable
+```
+
+This runs:
+
+```bash
+vite build && electrobun build --env=stable
+```
+
+Stable builds are what you ship to end users.
+
+## Build output
+
+Vite writes its output to `dist/`. After the Vite step, Electrobun copies those files into the app bundle according to the rules in `electrobun.config.ts`:
+
+```typescript
+build: {
+  copy: {
+    "dist/index.html": "views/mainview/index.html",
+    "dist/assets": "views/mainview/assets",
+  },
+}
+```
+
+The compiled HTML entry point and all JS/CSS assets land under `views/mainview/` inside the bundle, which is where Electrobun expects to find the webview content.
+
+## Distribution
+
+<Note>
+  Electrobun does not produce a standalone `.exe` or `.dmg` that you can distribute directly. Deleo must be distributed through Electrobun's own installer system. Refer to the [Electrobun documentation](https://electrobun.dev) for packaging and distribution details.
+</Note>

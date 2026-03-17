@@ -1,0 +1,238 @@
+---
+title: "Token helper usage"
+description: "Install dependencies and use the token helper script from the command line."
+---
+
+<Warning>
+  Your Discord token provides full access to your Discord account — treat it like a password. Never share it or commit it to source control.
+</Warning>
+
+## Prerequisites
+
+- **Windows** — the script requires `win32crypt` (DPAPI), which is Windows-only
+- **Python 3.8+** — available from [python.org](https://www.python.org/downloads/)
+- **pip** — included with Python 3; verify with `pip --version`
+
+## Installation
+
+<Steps>
+  <Step title="Navigate to the scripts directory">
+    ```bash
+    cd scripts
+    ```
+  </Step>
+  <Step title="Install dependencies">
+    ```bash
+    pip install -r requirements.txt
+    ```
+
+    This installs the three required packages:
+
+    | Package | Version | Purpose |
+    |---|---|---|
+    | `pycryptodome` | ≥ 3.19.0 | AES-GCM decryption of Chrome-encrypted tokens |
+    | `pywin32` | ≥ 306 | Windows DPAPI (`CryptUnprotectData`) for key unwrapping |
+    | `httpx` | ≥ 0.25.0 | HTTP client for Discord API token validation |
+  </Step>
+  <Step title="Run the script">
+    ```bash
+    python token-helper.py
+    ```
+
+    If dependencies are missing, the script prints an error and exits:
+
+    ```text
+    error: required dependencies not installed
+    run: pip install pycryptodome pywin32 httpx
+    ```
+  </Step>
+</Steps>
+
+## Usage modes
+
+<CodeGroup>
+
+```bash Basic scan
+python token-helper.py
+```
+
+```bash Save to cache
+python token-helper.py --save
+```
+
+```bash JSON output
+python token-helper.py --json
+```
+
+```bash Validate a token
+python token-helper.py --token YOUR_TOKEN_HERE
+```
+
+</CodeGroup>
+
+### Basic scan
+
+Running the script with no arguments scans all supported browsers and Discord clients, validates any tokens found, and prints a numbered list of accounts.
+
+```bash
+python token-helper.py
+```
+
+Example output:
+
+```text
+scanning for discord tokens...
+
+found 2 account(s):
+
+[1] Alex Smith (@alexsmith)
+    id: 123456789012345678
+    source: discord
+    token: MTIzNDU2Nzg5M...abc123def
+
+[2] Alex Smith (@alexsmith)
+    id: 123456789012345678
+    source: chrome:Default
+    token: MTIzNDU2Nzg5M...abc123def
+
+```
+
+The token is truncated in the display — only the first 20 and last 10 characters are shown. The full token is used internally for validation and (optionally) caching.
+
+<Note>
+  The same account may appear more than once if it was found in multiple locations (e.g., both the Discord client and Chrome). The script deduplicates by user ID, so only the first occurrence is kept in the final list.
+</Note>
+
+### Save to cache — `--save`
+
+```bash
+python token-helper.py --save
+```
+
+This flag saves the first found token to `~/.deleo_cached_token` after displaying the account list.
+
+```text
+scanning for discord tokens...
+
+found 1 account(s):
+
+[1] Alex Smith (@alexsmith)
+    id: 123456789012345678
+    source: discord
+    token: MTIzNDU2Nzg5M...abc123def
+
+token saved to C:\Users\Alex\.deleo_cached_token
+deleo will use this token automatically on next launch
+```
+
+**What happens after `--save`:**
+
+- The full token string is written to `~/.deleo_cached_token` (plain text file)
+- On next launch, Deleo's auto-detect mode reads this file and uses the token automatically
+- You do not need to manually paste or enter the token in Deleo's settings
+
+<Tip>
+  Re-run with `--save` after logging into a new Discord account or after your token is refreshed (e.g., after a password change).
+</Tip>
+
+### JSON output — `--json`
+
+```bash
+python token-helper.py --json
+```
+
+Outputs the full account list as a JSON array, suitable for piping into other tools or scripts.
+
+```json
+[
+  {
+    "id": "123456789012345678",
+    "username": "alexsmith",
+    "global_name": "Alex Smith",
+    "discriminator": "0",
+    "email": "alex@example.com",
+    "verified": true,
+    "source": "discord",
+    "token": "MTIzNDU2Nzg5MDEyMzQ1Njc4.GabCde.xxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  }
+]
+```
+
+<Note>
+  The JSON output includes the full token string, not the truncated version shown in the default display.
+</Note>
+
+### Validate a specific token — `--token`
+
+```bash
+python token-helper.py --token MTIzNDU2Nzg5MDEyMzQ1Njc4.GabCde.xxxxxxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+Validates a single token you already have without scanning any local files. Exits with code `0` on success and `1` on failure.
+
+Valid token output:
+
+```text
+valid token!
+  user: Alex Smith (@alexsmith)
+  id: 123456789012345678
+  email: alex@example.com
+```
+
+Invalid token output:
+
+```text
+error: invalid token
+```
+
+<Tip>
+  Use `--token` to confirm that a token you've copied is still active before pasting it into Deleo.
+</Tip>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="No accounts found">
+    The script prints:
+
+    ```text
+    no discord accounts found.
+    make sure discord or a browser with discord logged in is installed.
+    ```
+
+    Possible causes:
+
+    - No supported browser or Discord client is installed
+    - You are not logged into Discord in any browser
+    - The browser's local storage directory is in a non-standard location
+    - The LevelDB files are locked by a running browser process — try closing the browser and re-running the script
+  </Accordion>
+  <Accordion title="Import error on startup">
+    If you see:
+
+    ```text
+    error: required dependencies not installed
+    run: pip install pycryptodome pywin32 httpx
+    ```
+
+    Run the install step again:
+
+    ```bash
+    pip install pycryptodome pywin32 httpx
+    ```
+
+    If `pip` is not found, ensure Python is on your `PATH` and try `python -m pip install ...` instead.
+  </Accordion>
+  <Accordion title="Token found but marked invalid">
+    The script validates tokens against the Discord API. A token may fail validation if:
+
+    - You have changed your Discord password since the token was issued (Discord invalidates all tokens on password change)
+    - The token has been revoked by Discord (e.g., after enabling 2FA)
+    - Your network blocks outbound requests to `discord.com`
+
+    In these cases, log into Discord again in your browser or client, then re-run the script.
+  </Accordion>
+  <Accordion title="Script fails on macOS or Linux">
+    The script uses `win32crypt.CryptUnprotectData`, which is only available on Windows. Running on macOS or Linux will fail at import. Deleo itself is a Windows application, so the token helper is designed to run on Windows only.
+  </Accordion>
+</AccordionGroup>

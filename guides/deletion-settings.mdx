@@ -1,0 +1,63 @@
+---
+title: "Deletion settings"
+description: "Configure deletion speed and batch behavior before starting a run."
+---
+
+Before you start a deletion run, you can adjust how fast Deleo deletes messages. These settings are available on the channel selection screen.
+
+## Deletion delay
+
+The deletion delay controls how long Deleo waits between each individual message deletion. A higher delay means slower deletion but a lower chance of triggering Discord's rate limiter.
+
+- **Range:** 500ms – 3000ms
+- **Default:** 1000ms (1 second)
+
+<Tip>
+  For large batches (hundreds or thousands of messages), set the delay to 1500ms–2000ms. This gives Discord's rate limiter more headroom and reduces the chance of temporary slowdowns.
+</Tip>
+
+## Rate limit handling
+
+If Discord responds with a `429 Too Many Requests` error during deletion, Deleo automatically pauses for an additional **5 seconds** on top of the normal deletion delay before retrying. This happens transparently — you do not need to do anything.
+
+<Note>
+  Automatic rate limit recovery means running at a lower delay will not permanently stall a deletion run, but it will cause unpredictable slowdowns. A steady delay of 1s or more is more predictable.
+</Note>
+
+## How the deletion process works
+
+Deleo runs two phases for each selected channel:
+
+<Steps>
+  <Step title="Search phase">
+    Deleo searches the channel for messages authored by you using Discord's search API:
+
+    ```
+    GET /channels/{id}/messages/search?author_id={your_id}&offset={n}
+    ```
+
+    Results come back in pages of **25 messages**. Deleo waits **250ms between pages** to avoid search rate limits. This continues until all your messages in the channel have been found.
+  </Step>
+  <Step title="Deletion phase">
+    Each discovered message is deleted one at a time:
+
+    ```
+    DELETE /channels/{id}/messages/{message_id}
+    ```
+
+    Deleo waits the configured deletion delay between each request. If a `429` response is received, an extra 5-second pause is added automatically.
+  </Step>
+</Steps>
+
+## Recommended settings
+
+| Scenario | Suggested delay |
+|---|---|
+| Small batches (under 100 messages) | 500ms–1000ms |
+| Medium batches (100–1000 messages) | 1000ms–1500ms |
+| Large batches (1000+ messages) | 1500ms–3000ms |
+| Shared or monitored network | 2000ms–3000ms |
+
+<Warning>
+  Running at the minimum delay (500ms) on large batches significantly increases the likelihood of hitting rate limits, which will extend the total run time unpredictably.
+</Warning>
